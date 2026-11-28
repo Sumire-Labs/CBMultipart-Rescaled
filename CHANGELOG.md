@@ -4,6 +4,12 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-11-28
+
+### Fixed
+
+- Restore translated microblock names, saw names and the creative tab title.
+
 ## [3.2.0] - 2026-11-15
 
 ### Changed
@@ -121,7 +127,8 @@ The mod changes are the same as [3.1.0](https://github.com/Sumire-Labs/CBMultipa
 - Fix buttons staying pressed after conversion to multipart blocks.
 - Fix generated Java passthrough classes failing bytecode verification.
 
-[Unreleased]: https://github.com/Sumire-Labs/CBMultipart-Rescaled/compare/3.2.0...HEAD
+[Unreleased]: https://github.com/Sumire-Labs/CBMultipart-Rescaled/compare/3.2.1...HEAD
+[3.2.1]: https://github.com/Sumire-Labs/CBMultipart-Rescaled/compare/3.2.0...3.2.1
 [3.2.0]: https://github.com/Sumire-Labs/CBMultipart-Rescaled/compare/3.1.2...3.2.0
 [3.1.2]: https://github.com/Sumire-Labs/CBMultipart-Rescaled/compare/3.1.1...3.1.2
 [3.1.1]: https://github.com/Sumire-Labs/CBMultipart-Rescaled/compare/3.1.0...3.1.1
