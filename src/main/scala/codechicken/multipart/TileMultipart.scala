@@ -29,11 +29,20 @@ import net.minecraftforge.common.capabilities.{Capability, ICapabilityProvider}
 import scala.jdk.CollectionConverters._
 import scala.collection.mutable.ListBuffer
 
-class TileMultipart extends TileEntity with IChunkLoadTile {
+/**
+ * Keeps the `partList()` signature that mods compiled against the Scala 2.11 CBMultipart link to.
+ * There `Seq` meant `scala.collection.Seq`; the compiler emits a bridge with that return type for
+ * the implementation in [[TileMultipart]].
+ */
+trait LegacyPartListAccess {
+    def partList: scala.collection.Seq[TMultiPart]
+}
+
+class TileMultipart extends TileEntity with IChunkLoadTile with LegacyPartListAccess {
     /**
      * List of parts in this tile space
      */
-    var partList = Seq[TMultiPart]()
+    var partList: Seq[TMultiPart] = Seq[TMultiPart]()
 
     // Original NBT indices are needed until the chunk's saved ticks are restored.
     private[multipart] var loadedPartIndices: Map[Int, TMultiPart] = null
