@@ -7,6 +7,7 @@ import net.minecraft.nbt.{CompressedStreamTools, NBTTagCompound, NBTTagList}
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.World
 import net.minecraft.world.chunk.Chunk
+import net.minecraftforge.fml.common.FMLCommonHandler
 
 import scala.collection.mutable.{HashSet, ListBuffer}
 import scala.jdk.CollectionConverters._
@@ -55,11 +56,23 @@ object TickScheduler extends WorldExtensionInstantiator {
 
         def loadRandom(part: TRandomUpdateTickPart) = scheduleTick(part, nextRandomTick, true)
 
+        /**
+         * CodeChickenLib keys world extensions by dimension id, so in single player the client world's tick
+         * reaches the integrated server's scheduler as well. Only the server thread may drive it there;
+         * otherwise every scheduled tick runs at double speed, and on the wrong thread.
+         */
+        private def foreignTick: Boolean = {
+            val server = FMLCommonHandler.instance.getMinecraftServerInstance
+            server != null && !server.isCallingFromMinecraftThread
+        }
+
         override def preTick(): Unit = {
+            if (foreignTick) return
             processing = true
         }
 
         override def postTick(): Unit = {
+            if (foreignTick) return
             if (tickChunks.nonEmpty) {
                 // Callbacks may load or unload chunks and change the active set.
                 tickChunks.toArray.foreach { chunk =>
