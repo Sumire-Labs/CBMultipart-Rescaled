@@ -44,6 +44,7 @@ jobs:
           info=$(./gradlew -q --console=plain printReleaseInfo)
           echo "version=$(jq -r .version <<< "$info")" >> "$GITHUB_OUTPUT"
           echo "maven=$(jq -r .maven <<< "$info")" >> "$GITHUB_OUTPUT"
+          echo "type=$(jq -r .type <<< "$info")" >> "$GITHUB_OUTPUT"
       - name: Check Maven credentials
         env:
           PUBLISH_MAVEN: ${{ steps.release.outputs.maven }}
@@ -152,11 +153,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ steps.release.outputs.version }}
+          TYPE: ${{ steps.release.outputs.type }}
         run: |
+          # Only alpha releases are marked as pre-releases. Beta and rc stay normal Releases.
+          prerelease=()
+          [[ "$TYPE" == alpha ]] && prerelease=(--prerelease)
           # The -mcp jar is a development build; it goes to Maven only.
-          shopt -s extglob
-          gh release create "$TAG" --title "$VERSION" --notes-file RELEASE_NOTES.md \
-            build/libs/!(*-mcp).jar
+          mapfile -t jars < <(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-mcp.jar' | sort)
+          gh release create "$TAG" --title "$VERSION" --notes-file RELEASE_NOTES.md "${prerelease[@]}" \
+            "${jars[@]}"
       # Adds the generated section to the top of CHANGELOG.md on the default branch. Older sections stay as they are.
       # A failure here keeps the release, so publish.yml still runs.
       - name: Update CHANGELOG.md

@@ -74,8 +74,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JAR: ${{ steps.release.outputs.jar }}
+        # The jar goes outside the checkout: an untracked file there makes the computed version end in .local.dirty.
+        # RELEASE_NOTES.md is ignored by .gitignore, so it can stay.
         run: |
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$JAR" --dir release
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$JAR" --dir "$RUNNER_TEMP/release"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > RELEASE_NOTES.md
       - name: Publish to CurseForge and Modrinth
         if: steps.release.outputs.curseforge == 'true' || steps.release.outputs.modrinth == 'true'
@@ -84,7 +86,14 @@ jobs:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           CHANGELOG_FILE: RELEASE_NOTES.md
           JAR: ${{ steps.release.outputs.jar }}
-        run: ./gradlew publishMods "-Ppublish_jar=release/$JAR" --console=plain
+        run: |
+          # The version names the uploads, so it must be the clean tag version computed in printReleaseInfo.
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo 'The checkout has changes, so the version would end in .dirty:' >&2
+            git status --short >&2
+            exit 1
+          fi
+          ./gradlew publishMods "-Ppublish_jar=$RUNNER_TEMP/release/$JAR" --console=plain
       - name: Nothing to publish
         if: steps.release.outputs.curseforge != 'true' && steps.release.outputs.modrinth != 'true'
         run: echo 'No curseforge_project_id or modrinth_project_id is set.'
