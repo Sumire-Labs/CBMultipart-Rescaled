@@ -50,6 +50,8 @@ dependencies {
     add("contain", "org.scala-lang:scala3-compiler_3:$scalaVersion") {
         exclude(group = "org.scala-lang", module = "scala3-library_3")
         exclude(group = "org.scala-lang", module = "scala-library")
+        // Cleanroom already ships ASM (asm, tree, commons, util, analysis), so the jar doesn't embed another copy.
+        exclude(group = "org.ow2.asm")
     }
     add("runtimeOnly", (cleanroom.deobf("curse.maven:scalar-1012168:${providers.gradleProperty("scalar_file").get()}") as ModuleDependency).apply {
         isTransitive = false
