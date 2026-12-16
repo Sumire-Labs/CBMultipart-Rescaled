@@ -72,8 +72,12 @@ object MultipartSaveLoad {
                         newTile.validate()
                         world.setTileEntity(pos, newTile)
                         newTile.notifyTileChange()
-                        val packet = MultipartSPH.getDescPacket(chunk, Collections.singleton[TileEntity](newTile).iterator)
-                        packet.sendToChunk(world, chunk.getPos.x, chunk.getPos.z)
+                        // A client can receive the holder too (e.g. a piston moving a multipart with its
+                        // saved NBT); it only swaps the tile in. Description packets are server-only.
+                        if (!world.isRemote) {
+                            val packet = MultipartSPH.getDescPacket(chunk, Collections.singleton[TileEntity](newTile).iterator)
+                            packet.sendToChunk(world, chunk.getPos.x, chunk.getPos.z)
+                        }
                     } else {
                         world.setBlockToAir(pos)
                     }
