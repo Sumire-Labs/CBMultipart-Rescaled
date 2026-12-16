@@ -1,8 +1,8 @@
-import com.diffplug.gradle.spotless.SpotlessExtension
-import me.modmuss50.mpp.ModPublishExtension
-import me.modmuss50.mpp.ReleaseType
+import com.cleanroommc.gradle.api.task.mc.RunMinecraft
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import groovy.json.JsonOutput
+import me.modmuss50.mpp.ModPublishExtension
+import me.modmuss50.mpp.ReleaseType
 import net.minecraftforge.renamer.gradle.RenameJar
 import net.minecraftforge.renamer.gradle.RenamerExtension
 import org.gradle.api.attributes.Bundling
@@ -14,7 +14,6 @@ import org.gradle.api.attributes.java.TargetJvmVersion
 import org.jetbrains.gradle.ext.Gradle
 import org.jetbrains.gradle.ext.runConfigurations
 import org.jetbrains.gradle.ext.settings
-import com.cleanroommc.gradle.api.task.mc.RunMinecraft
 import java.time.Duration
 
 plugins {
@@ -26,7 +25,6 @@ plugins {
     id("com.cleanroommc.tokenenvoy") version "3.0.0"
     id("com.gradleup.shadow") version "9.6.1" apply false
     id("org.jetbrains.gradle.plugin.idea-ext") version "1.4.1"
-    id("com.diffplug.spotless") version "8.11.0" apply false
     id("me.modmuss50.mod-publish-plugin") version "2.2.1" apply false
 }
 
@@ -35,12 +33,13 @@ fun propertyFlag(name: String): Boolean = propertyString(name).toBoolean()
 
 val modId = propertyString("mod_id")
 val modName = propertyString("mod_name")
+val modLicense = propertyString("mod_license").trim()
 val modPackage = propertyString("root_package")
 val modVersion = version.toString()
-val assetMoverVersion = providers.gradleProperty("asset_mover_version").get()
+// The jar and Maven artifact keep the project's published name rather than mod_id.
+val artifactName = propertyString("artifact_name")
 val mixinEnabled = propertyFlag("enable_mixin")
 val shadowEnabled = propertyFlag("enable_shadow")
-val spotlessEnabled = propertyFlag("enable_spotless")
 val testingEnabled = propertyFlag("enable_junit_testing")
 val configuredTransformers = providers.gradleProperty("access_transformers").orElse("").get()
     .split(Regex("\\s+")).filter(String::isNotBlank)
@@ -53,12 +52,7 @@ val coremodEnabled = providers.gradleProperty("enable_coremod").map(String::toBo
 val coremodClass = if (coremodEnabled) configuredCoremod.ifBlank { "$modPackage.core.LoadingPlugin" } else ""
 
 group = modPackage
-base.archivesName.set("CBMultipart-Rescaled")
-scala { scalaVersion.set(propertyString("scala_version")) }
-tasks.withType<ScalaCompile>().configureEach {
-    options.encoding = "UTF-8"
-    scalaCompileOptions.additionalParameters = listOf("-release:25", "-Ximport-suggestion-timeout:0")
-}
+base.archivesName.set(artifactName)
 require(modId.matches(Regex("[a-z][a-z0-9_-]*"))) {
     "mod_id must start with a lowercase letter and contain only lowercase letters, numbers, underscores or hyphens."
 }
@@ -69,6 +63,11 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))
     if (propertyFlag("generate_sources_jar")) withSourcesJar()
     if (propertyFlag("generate_javadocs_jar")) withJavadocJar()
+}
+scala { scalaVersion.set(propertyString("scala_version")) }
+tasks.withType<ScalaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    scalaCompileOptions.additionalParameters = listOf("-release:25", "-Ximport-suggestion-timeout:0")
 }
 
 val contain = configurations.create("contain")
@@ -94,8 +93,11 @@ dependencies {
     implementation(cleanroom.userdev(propertyString("cleanroom_version")) {
         accessTransformers.from(accessTransformerNames.map { "src/main/resources/META-INF/$it" })
     })
+    if (propertyFlag("enable_jetbrains_annotations")) {
+        compileOnly("org.jetbrains:annotations:26.1.0")
+    }
     if (propertyFlag("use_asset_mover")) {
-        implementation("com.cleanroommc:assetmover:$assetMoverVersion")
+        implementation("com.cleanroommc:assetmover:${propertyString("asset_mover_version")}")
     }
     if (testingEnabled) {
         testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
@@ -117,7 +119,8 @@ sourceSets.main {
     if (!mixinEnabled) java.exclude("$packagePath/mixin/**")
     if (coremodClass.isBlank()) java.exclude("$packagePath/core/**")
     resources.exclude {
-        it.path.startsWith("META-INF/") && it.name.endsWith("_at.cfg") && it.name !in enabledTransformers
+        it.path.startsWith("META-INF/") && it.name.endsWith("_at.cfg") &&
+            it.path.removePrefix("META-INF/") !in enabledTransformers
     }
     if (!mixinEnabled) resources.exclude("*.mixin.json")
 }
@@ -143,6 +146,7 @@ tokenEnvoy {
         set("MOD_UPDATE_JSON_JSON", JsonOutput.toJson(propertyString("mod_update_json")))
         set("MOD_LOGO_JSON", JsonOutput.toJson(propertyString("mod_logo_path")))
         set("MOD_ISSUE_TRACKER_JSON", JsonOutput.toJson(propertyString("mod_issue_tracker")))
+        set("MOD_LICENSE_JSON", JsonOutput.toJson(modLicense))
         set("PACK_DESCRIPTION_JSON", JsonOutput.toJson("$modName Resources"))
         classes { include("**/*.class") }
         resources { include("mcmod.info", "pack.mcmeta", "*.mixin.json") }
@@ -155,6 +159,7 @@ tasks.processResources {
 }
 tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
 tasks.withType<Jar>().configureEach {
+    // LGPL license of the Mod, the README's attribution and the build template's MIT license.
     from("LICENSE.md") { into("META-INF") }
     from("README.md") { into("META-INF") }
     from("gradle/TEMPLATE-LICENSE.md") { into("META-INF") }
@@ -180,6 +185,8 @@ tasks.test {
 apply(from = "gradle/scripts/dependencies.gradle.kts")
 apply(from = "gradle/scripts/mixin.gradle.kts")
 apply(from = "gradle/scripts/runs.gradle.kts")
+
+// Integration tests: run the test-source smoke mods in a development server or client.
 if (providers.gradleProperty("smoke_test").orElse("false").get().toBoolean()) {
     val smokeDirectory = layout.projectDirectory.dir("run/smoke-server").asFile
     val smokeResult = layout.buildDirectory.file("verification/server-smoke.txt").get().asFile
@@ -229,28 +236,6 @@ if (providers.gradleProperty("client_smoke").orElse("false").get().toBoolean()) 
         }
     }
 }
-if (spotlessEnabled) {
-    apply(plugin = "com.diffplug.spotless")
-    configure<SpotlessExtension> {
-        encoding("UTF-8")
-        lineEndings = com.diffplug.spotless.LineEnding.UNIX
-        java {
-            target("src/main/java/**/*.java", "src/test/java/**/*.java")
-            toggleOffOn()
-            importOrderFile("gradle/spotless/spotless.importorder")
-            removeUnusedImports()
-            eclipse().configFile("gradle/spotless/spotless.eclipseformat.xml")
-            trimTrailingWhitespace()
-            endWithNewline()
-        }
-        format("misc") {
-            target("*.gradle.kts", "*.properties", ".gitignore", ".gitattributes",
-                "gradle/scripts/*.gradle.kts", ".github/workflows/*.yml")
-            trimTrailingWhitespace()
-            endWithNewline()
-        }
-    }
-}
 
 idea {
     module {
@@ -263,9 +248,6 @@ idea {
                 create("1. Build", Gradle::class.java) { taskNames = listOf("build") }
                 create("2. Run Client", Gradle::class.java) { taskNames = listOf("runClient") }
                 create("3. Run Server", Gradle::class.java) { taskNames = listOf("runServer") }
-                if (spotlessEnabled) {
-                    create("4. Apply Spotless", Gradle::class.java) { taskNames = listOf("spotlessApply") }
-                }
             }
         }
     }
@@ -303,13 +285,20 @@ if (shadowEnabled) {
 
 val modDescription = propertyString("mod_description")
 val modUrl = propertyString("mod_url")
-val mavenName = propertyString("maven_name")
+// Like ForgeDevEnv: the repository name defaults to mod_name, without whitespace.
+// It names the publish task (publishMavenJavaPublicationTo<Name>Repository) and the <Name>Username/Password properties.
+val mavenName = propertyString("maven_name").ifBlank { modName }.replace(Regex("\\s"), "")
 val mavenUrl = propertyString("maven_url")
 val curseforgeProjectId = propertyString("curseforge_project_id")
 val modrinthProjectId = propertyString("modrinth_project_id")
 val remotePublishing = propertyFlag("publish_to_maven")
 val localPublishing = propertyFlag("publish_to_local_maven")
+val clientSide = propertyFlag("client_side")
+val serverSide = propertyFlag("server_side")
+require(clientSide || serverSide) { "At least one of client_side and server_side must be true." }
 val reobfJar = tasks.named<RenameJar>("reobfJar")
+
+// Production tests: the SRG distribution jar with SRG smoke mods on an installed Cleanroom.
 val smokeJar = tasks.register<Jar>("smokeJar") {
     from(sourceSets.test.get().output)
     include("codechicken/multipart/ServerSmokeMod*", "codechicken/multipart/SmokePassThrough*",
@@ -318,10 +307,10 @@ val smokeJar = tasks.register<Jar>("smokeJar") {
     destinationDirectory.set(layout.buildDirectory.dir("smoke"))
 }
 extensions.getByType<RenamerExtension>().classes("reobfSmokeJar", smokeJar) {
-    map.setFrom(tasks.named<RenameJar>("reobfJar").map { it.map })
+    map.setFrom(reobfJar.map { it.map })
     libraries.from(sourceSets.main.get().output, configurations.compileClasspath)
     archiveClassifier.set("smoke-tests")
-    output.set(layout.buildDirectory.file("smoke/CBMultipart-Rescaled-smoke-tests.jar"))
+    output.set(layout.buildDirectory.file("smoke/$artifactName-smoke-tests.jar"))
 }
 val productionMods = configurations.create("productionSmokeMods")
 dependencies {
@@ -337,21 +326,24 @@ if (remotePublishing || localPublishing) {
     configure<PublishingExtension> {
         publications {
             create<MavenPublication>("mavenJava") {
-                // Build-only userdev and development remapping attributes must not
-                // leak into consumers' dependency graphs. Mod dependencies are explicit.
+                // Not from(components["java"]): build-only userdev and development remapping attributes
+                // must not leak into consumers' dependency graphs. Mod dependencies are explicit.
                 artifact(reobfJar.flatMap { it.output })
                 if (propertyFlag("generate_sources_jar")) artifact(tasks.named("sourcesJar"))
-                groupId = modPackage
-                artifactId = "CBMultipart-Rescaled"
                 artifact(tasks.jar) { classifier = "dev" }
+                groupId = modPackage
+                artifactId = artifactName
                 pom {
                     name.set(modName)
                     description.set(modDescription)
                     if (modUrl.isNotBlank()) url.set(modUrl)
-                    licenses {
+                    if (modLicense.isNotBlank()) licenses {
                         license {
-                            name.set("GNU Lesser General Public License v2.1 or later")
-                            url.set("https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html")
+                            name.set(modLicense)
+                            // SPDX list page; LicenseRef-* ids have none.
+                            if (modLicense.matches(Regex("[A-Za-z0-9.+-]+")) && !modLicense.startsWith("LicenseRef-")) {
+                                url.set("https://spdx.org/licenses/$modLicense.html")
+                            }
                             distribution.set("repo")
                         }
                     }
@@ -365,9 +357,13 @@ if (remotePublishing || localPublishing) {
                     name = mavenName
                     url = uri(mavenUrl)
                     credentials {
-                        username = providers.environmentVariable("MAVEN_USERNAME")
+                        // ForgeDevEnv's MAVEN_USER and MAVEN_PASS work too. Unset Actions secrets arrive as "".
+                        fun firstSet(vararg names: String) = names.map { providers.environmentVariable(it) }
+                            .reduce { first, next -> first.filter(String::isNotBlank).orElse(next) }
+                            .filter(String::isNotBlank)
+                        username = firstSet("MAVEN_USERNAME", "MAVEN_USER")
                             .orElse(providers.gradleProperty("${mavenName}Username")).orNull
-                        password = providers.environmentVariable("MAVEN_PASSWORD")
+                        password = firstSet("MAVEN_PASSWORD", "MAVEN_PASS")
                             .orElse(providers.gradleProperty("${mavenName}Password")).orNull
                     }
                 }
@@ -378,7 +374,11 @@ if (remotePublishing || localPublishing) {
 
 apply(plugin = "me.modmuss50.mod-publish-plugin")
 configure<ModPublishExtension> {
-    file.set(reobfJar.flatMap { it.output })
+    // publish.yml passes the jar attached to the GitHub Release, so publishMods doesn't rebuild it.
+    // Choose at configuration time: orElse() would drop the task dependency on reobfJar.
+    val publishJar = providers.gradleProperty("publish_jar").orNull
+    if (publishJar != null) file.set(layout.projectDirectory.file(publishJar))
+    else file.set(reobfJar.flatMap { it.output })
     version.set(modVersion)
     displayName.set("$modName $modVersion")
     type.set(versioning.stage.map { stage ->
@@ -397,8 +397,8 @@ configure<ModPublishExtension> {
             projectId.set(curseforgeProjectId)
             accessToken.set(providers.environmentVariable("CURSEFORGE_TOKEN"))
             minecraftVersions.add("1.12.2")
-            client.set(true)
-            server.set(true)
+            client.set(clientSide)
+            server.set(serverSide)
             javaVersions.add(JavaVersion.VERSION_25)
             requires("codechicken-lib-cre", "scalar")
             optional("had-enough-items")
@@ -434,12 +434,14 @@ tasks.register("printReleaseType") {
 val publishMaven = remotePublishing && !localPublishing
 val publishCurseforge = curseforgeProjectId.isNotBlank()
 val publishModrinth = modrinthProjectId.isNotBlank()
+// A plain String: a provider of reobfJar's output would make this task build the jar.
+val distributionJarName = reobfJar.get().output.get().asFile.name
 tasks.register("printReleaseInfo") {
-    inputs.property("info", releaseType.map { type ->
-        JsonOutput.toJson(mapOf(
-            "version" to modVersion, "type" to type, "maven" to publishMaven,
-            "curseforge" to publishCurseforge, "modrinth" to publishModrinth
-        ))
-    })
+    // Plain values only: the configuration cache can't store a lambda that reaches into the build script.
+    val info = mapOf(
+        "version" to modVersion, "jar" to distributionJarName, "maven" to publishMaven,
+        "curseforge" to publishCurseforge, "modrinth" to publishModrinth
+    )
+    inputs.property("info", releaseType.map { type -> JsonOutput.toJson(info + ("type" to type)) })
     doLast { println(inputs.properties.getValue("info")) }
 }

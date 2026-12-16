@@ -25,6 +25,8 @@ val coremodEnabled = providers.gradleProperty("enable_coremod").map(String::toBo
 val coremod_plugin_class = if (coremodEnabled) configuredCoremod.ifBlank {
     "${providers.gradleProperty("root_package").get()}.core.LoadingPlugin"
 } else ""
+// root_package is codechicken, which CodeChickenLib shares, so assertions name the Mod's own packages.
+val assertionPackages = listOf("codechicken.multipart", "codechicken.microblock")
 
 configure<CleanroomExtension> {
     runs {
@@ -41,6 +43,8 @@ configure<CleanroomExtension> {
                         !it.startsWith("-Dmixin.debug.export=") && !it.startsWith("-Dmixin.checks.interfaces=")
                     })
                     username.set(minecraft_username)
+                    // Assertions on for the Mod's own packages and their subpackages.
+                    jvmArgs(assertionPackages.map { "-ea:$it..." })
                     if (extra_jvm_args.isNotBlank()) jvmArgs(extra_jvm_args.trim().split(Regex("\\s+")))
                     systemProperty("mixin.debug.export", enable_mixin_debug)
                     systemProperty("mixin.checks.interfaces", enable_mixin_debug)

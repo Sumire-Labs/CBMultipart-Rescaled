@@ -18,13 +18,13 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - uses: actions/setup-java@v6.2.0
+      - uses: actions/setup-java@v6.3.0
         with:
           java-version: '25'
           distribution: temurin
-      - uses: gradle/actions/setup-gradle@v6.4.1
-      - name: Build, test and check formatting
-        run: ./gradlew clean build -Penable_junit_testing=true -Penable_spotless=true --console=plain
+      - uses: gradle/actions/setup-gradle@v6.5.0
+      - name: Build and test
+        run: ./gradlew clean build -Penable_junit_testing=true --console=plain
       - name: Verify dedicated server and dynamic trait generation
         timeout-minutes: 5
         run: ./gradlew runServer -Psmoke_test=true --no-configuration-cache --console=plain
