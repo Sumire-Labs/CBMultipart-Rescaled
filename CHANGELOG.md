@@ -2,6 +2,17 @@
 
 This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [3.3.0-beta] - 2026-12-16
+
+### Bug Fixes
+
+- Keep the legacy collection.Seq partList accessor for Fluidlogged API ([`c8e034d`](https://github.com/Sumire-Labs/CBMultipart-Rescaled/commit/c8e034d510ee12d0ef0ccf0077553e6b80c3cfd8))
+- Ignore world ticks from foreign threads so scheduled ticks run once per tick ([`d7c9726`](https://github.com/Sumire-Labs/CBMultipart-Rescaled/commit/d7c9726b67982e0e2b81c6d4c893985bc3cb63e6))
+- Only send the description packet from the server when a saved tile swaps in ([`705d331`](https://github.com/Sumire-Labs/CBMultipart-Rescaled/commit/705d331b858db788bf4b7918bbbcd24b7a79b4df))
+
+**Full Changelog**: https://github.com/Sumire-Labs/CBMultipart-Rescaled/compare/3.2.1...3.3.0-beta
+
+
 ## [Unreleased]
 
 ## [3.2.1] - 2026-11-28
