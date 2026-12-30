@@ -1,7 +1,5 @@
 package codechicken.multipart.asm
 
-import dotty.tools.dotc.core.tasty.TastyUnpickler
-import dotty.tools.dotc.core.tasty.TastyUnpickler.{NameTable, SectionUnpickler}
 import dotty.tools.tasty.{TastyReader as ByteReader}
 import dotty.tools.tasty.TastyBuffer.Addr
 import dotty.tools.tasty.TastyFormat.*
@@ -17,20 +15,18 @@ object TastyReader {
     private[asm] def readLazyGetters(bytes: Array[Byte], target: String): Set[String] = metadata(bytes, target)._2
 
     private def metadata(bytes: Array[Byte], target: String): (Array[String], Set[String]) = {
-        new TastyUnpickler(bytes).unpickle(new SectionUnpickler[(Array[String], Set[String])]("ASTs") {
-            override def unpickle(reader: ByteReader, names: NameTable): (Array[String], Set[String]) = {
-                new Headers(reader, names).scan(reader.endAddr, "", false, target).getOrElse {
-                    throw new MissingClassHeader(target)
-                }
-            }
-        }).getOrElse {
+        val sections = new TastySections(bytes)
+        val reader = sections.section("ASTs").getOrElse {
             throw new IllegalArgumentException("Missing TASTy AST section for " + target)
+        }
+        new Headers(reader, sections).scan(reader.endAddr, "", false, target).getOrElse {
+            throw new MissingClassHeader(target)
         }
     }
 
-    private final class Headers(val reader: ByteReader, names: NameTable) {
+    private final class Headers(val reader: ByteReader, names: TastySections) {
         import reader.*
-        private def name(): String = names(readNameRef()).toString
+        private def name(): String = names.name(readNameRef())
         private def fork(addr: Addr): Headers = new Headers(subReader(addr, endAddr), names)
 
         private def skip(): Unit = {
@@ -49,7 +45,7 @@ object TastyReader {
         private def symbolName(addr: Addr): String = {
             val r = subReader(addr, endAddr)
             r.readByte(); r.readEnd()
-            names(r.readNameRef()).toString
+            names.name(r.readNameRef())
         }
 
         private def path(): String = {

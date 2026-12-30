@@ -45,14 +45,11 @@ dependencies {
     // Shaded library (enable_shadow=true): add("shade", "group:artifact:version")
     // Relocation rules go in extra.gradle.kts.
     val scalaVersion = providers.gradleProperty("scala_version").get()
-    // Use Scala's container/name-table reader, without resolving trees or method bodies.
-    // The reader must be available in installed jars as well as development runs.
-    add("contain", "org.scala-lang:scala3-compiler_3:$scalaVersion") {
-        exclude(group = "org.scala-lang", module = "scala3-library_3")
-        exclude(group = "org.scala-lang", module = "scala-library")
-        // Cleanroom already ships ASM (asm, tree, commons, util, analysis), so the jar doesn't embed another copy.
-        exclude(group = "org.ow2.asm")
-    }
+    // TASTy format constants and byte reader. TastySections reads the rest, so the jar doesn't embed the compiler.
+    // Scalar supplies the Scala library.
+    add("contain", "org.scala-lang:tasty-core_3:$scalaVersion") { isTransitive = false }
+    // TastySectionsTest compares TastySections with the compiler's own reader.
+    add("testImplementation", "org.scala-lang:scala3-compiler_3:$scalaVersion")
     add("runtimeOnly", (cleanroom.deobf("curse.maven:scalar-1012168:${providers.gradleProperty("scalar_file").get()}") as ModuleDependency).apply {
         isTransitive = false
     })
