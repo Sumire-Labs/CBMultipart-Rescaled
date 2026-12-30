@@ -7,6 +7,7 @@ import codechicken.microblock.MicroMaterialRegistry
 import codechicken.microblock.handler.MicroblockCPH
 import codechicken.lib.packet.PacketCustom
 import codechicken.microblock.FaceMicroFactory
+import codechicken.multipart.asm.MultipartMixinFactory
 import codechicken.multipart.handler.MultipartProxy
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiMainMenu
@@ -113,6 +114,7 @@ object ClientSmokeChecks {
                 assert(CCRenderState.instance().lightMatrix.access == null, "Renderer retained its world")
                 buffer.finishDrawing()
                 if (Loader.isModLoaded("demonica")) shaderMaterials(buffer, pos)
+                if (Loader.isModLoaded("flywheel")) flywheelVisualizers()
                 ScreenShotHelper.saveScreenshot(mc.gameDir, "client-scene.png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer)
                 Files.writeString(Path.of(System.getProperty("cbmultipart.client.result")), "PASS\n")
                 println("CLIENT_SMOKE_PASS: stale conversion, renderer cleanup, optional shader quad materials")
@@ -123,6 +125,32 @@ object ClientSmokeChecks {
                 mc.shutdown()
             }
         }
+    }
+
+    /** A visualizer registered for TileMultipart must reach composites, including those with Java traits. */
+    private def flywheelVisualizers(): Unit = {
+        val loader = getClass.getClassLoader
+        val visualizerClass = Class.forName("dev.engine_room.flywheel.api.visualization.BlockEntityVisualizer", true, loader)
+        val register = Class.forName("dev.engine_room.flywheel.api.visualization.VisualizerRegistry", true, loader)
+            .getMethod("setBlockEntityVisualizer", classOf[Class[?]], visualizerClass)
+        val visualizer = java.lang.reflect.Proxy.newProxyInstance(loader, Array(visualizerClass), (_, method, _) =>
+            if (method.getName == "skipVanillaRender") java.lang.Boolean.TRUE else null)
+        val tiles = Seq("JTickableTile", "JInventoryTile", "TSlottedTile").map { name =>
+            val bits = new java.util.BitSet()
+            bits.set(MultipartMixinFactory.getId("codechicken/multipart/scalatraits/" + name))
+            MultipartMixinFactory.construct(bits)
+        }
+        def hook(tile: TileMultipart, name: String) = tile.getClass.getMethod(name).invoke(tile)
+        tiles.foreach { tile =>
+            assert(hook(tile, "flw$visualizer") == null, "Unexpected visualizer for " + tile.getClass)
+            assert(hook(tile, "flw$skipVanillaRender") == false, "Flywheel hides " + tile.getClass)
+        }
+        register.invoke(null, classOf[TileMultipart], visualizer)
+        try tiles.foreach { tile =>
+            assert(hook(tile, "flw$visualizer") eq visualizer, "TileMultipart visualizer missed " + tile.getClass)
+            assert(hook(tile, "flw$skipVanillaRender") == true)
+        } finally register.invoke(null, classOf[TileMultipart], null)
+        println("FLYWHEEL_VISUALIZER_PASS: composites inherit TileMultipart hooks")
     }
 
     private def shaderMaterials(buffer: BufferBuilder, pos: net.minecraft.util.math.BlockPos): Unit = {

@@ -474,6 +474,14 @@ object ASMMixinCompiler {
         }
     }
 
+    /**
+     * CrankShaft (Flywheel) adds synthetic flw$ methods to every TileEntity subclass, each bound to that exact class.
+     * Copied into a trait they would override the tile's own hooks and look up visualizers for the trait instead,
+     * so composite tiles inherit the ones on their base class.
+     */
+    private def isVisualizerHook(method: MethodNode): Boolean =
+        (method.access & ACC_SYNTHETIC) != 0 && method.name.startsWith("flw$")
+
     def registerJavaTrait(cnode: ClassNode): Unit = {
         if ((cnode.access & ACC_INTERFACE) != 0) {
             throw new IllegalArgumentException("Cannot register java interface " + cnode.name + " as a mixin trait. Try register passThroughInterface")
@@ -487,6 +495,7 @@ object ASMMixinCompiler {
 
 
         //val parentTraits = getAndRegisterParentTraits(cnode)
+        val sourceMethods = cnode.methods.asScala.filterNot(isVisualizerHook).toSeq
         val fields = cnode.fields.asScala.map(f => (f.name, FieldMixin(f.name, f.desc, f.access))).toMap
         val supers = MList[SuperBridge]()
 
@@ -495,7 +504,7 @@ object ASMMixinCompiler {
             SuperBridge(name, targetName, desc)
         }
         val methods = MList[MethodNode]()
-        val methodSigs = cnode.methods.asScala.map(m => m.name + m.desc).toSet
+        val methodSigs = sourceMethods.map(m => m.name + m.desc).toSet
 
         /*if ((cnode.access & ACC_ABSTRACT) != 0) {//verify all methods are implemented
             def getInterfaces(cnode:ClassNode):Seq[ClassNode] = cnode.interfaces.map(classNode).flatMap(i => getInterfaces(i) :+ i)
@@ -631,14 +640,14 @@ object ASMMixinCompiler {
             staticTransform(mv, mnode)
         }
 
-        cnode.methods.asScala.filter(_.name.contains("$$super$")).foreach { method =>
+        sourceMethods.filter(_.name.contains("$$super$")).foreach { method =>
             val bridge = superBridge(method.name, method.desc)
             if (!supers.exists(_.name == bridge.name)) {
                 tnode.visitMethod(ACC_PUBLIC | ACC_ABSTRACT, bridge.name, bridge.desc, null, null)
                 supers += bridge
             }
         }
-        cnode.methods.asScala.filterNot(_.name.contains("$$super$")).foreach(convertMethod)
+        sourceMethods.filterNot(_.name.contains("$$super$")).foreach(convertMethod)
 
         define(inode.name, createBytes(inode, 0))
         define(tnode.name, createBytes(tnode, 0))

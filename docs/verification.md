@@ -52,6 +52,11 @@ drawing microblocks in the world. It is optional and does not require 1.7.10's
 CapturingTessellator. These checks cover material IDs and the rendering path.
 Other shader packs, GPUs and renderer versions need their own tests.
 
+With CrankShaft 1.2.0, the client test also registers a temporary visualizer for
+`TileMultipart` and requires tiles built from Java and Scala traits to use it.
+Without one, Flywheel must leave their normal rendering enabled. The server test
+covers `invokedynamic` in Java traits and does not need CrankShaft.
+
 Logic ticks still use `ITickable`. Dynamic and fast drawing use
 `TDynamicRenderPart` and `TFastRenderPart`, independently of logic ticks.
 
@@ -71,9 +76,10 @@ For a production client, use PowerShell 7 and an existing Minecraft
 ./.github/scripts/client-smoke.ps1 -AssetsDirectory '<1.12 asset root>' -JavaExecutable '<Java 25 executable>'
 ./.github/scripts/client-smoke.ps1 -AssetsDirectory '<1.12 asset root>' -JavaExecutable '<Java 25 executable>' -CeleritasJar '<renderer jar>'
 ./.github/scripts/client-smoke.ps1 -AssetsDirectory '<1.12 asset root>' -JavaExecutable '<Java 25 executable>' -DemonicaJar '<Demonica-0.9.1.jar>'
+./.github/scripts/client-smoke.ps1 -AssetsDirectory '<1.12 asset root>' -JavaExecutable '<Java 25 executable>' -CrankShaftJar '<crankshaft jar>'
 ```
 
-Each mode creates its own instance under `run/client-smoke-*` and leaves launcher
+`-CrankShaftJar` can be combined with a renderer jar. Each mode creates its own instance under `run/client-smoke-*` and leaves launcher
 profiles unchanged. The instance uses modern Cleanroom mods and disables the
 generic legacy-patch-mod warning. Run it in a session with graphics support.
 The instance contains `client-smoke.log` and `client-smoke-result.txt`.

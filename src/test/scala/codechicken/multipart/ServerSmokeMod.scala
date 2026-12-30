@@ -1,6 +1,7 @@
 package codechicken.multipart
 
-import codechicken.multipart.asm.MultipartMixinFactory
+import codechicken.asm.ASMHelper
+import codechicken.multipart.asm.{ASMMixinCompiler, MultipartMixinFactory}
 import codechicken.multipart.minecraft.{ButtonPart, LeverPart}
 import net.minecraft.block.BlockButton
 import net.minecraft.init.Blocks
@@ -12,6 +13,7 @@ import net.minecraftforge.fml.common.{FMLCommonHandler, Mod}
 import net.minecraftforge.fml.common.event.FMLServerStartedEvent
 import net.minecraftforge.fml.common.event.FMLLoadCompleteEvent
 import net.minecraftforge.fml.common.event.FMLInitializationEvent
+import org.objectweb.asm.{Handle, Opcodes}
 import java.nio.file.{Files, Path}
 import java.util.BitSet
 
@@ -66,6 +68,8 @@ class ServerSmokeMod {
             copied.copyFrom(passThroughTile)
             assert(copied.asInstanceOf[SmokePassThrough].signal() == 42)
 
+            dynamicJavaTrait()
+
             val pressed = Blocks.STONE_BUTTON.getDefaultState.withProperty(BlockButton.POWERED, java.lang.Boolean.TRUE)
             assert(!new ButtonPart(pressed).pressed(), "Converting a pressed button must reset it")
 
@@ -80,9 +84,32 @@ class ServerSmokeMod {
                 codechicken.multipart.handler.MultipartSaveLoad.TILE_ID)
 
             Files.writeString(Path.of(result), "PASS\n")
-            System.out.println("CBMULTIPART_SMOKE_PASS: 64 trait combinations, Java passthrough, button conversion and NBT round trip")
+            System.out.println("CBMULTIPART_SMOKE_PASS: 64 trait combinations, Java passthrough, invokedynamic trait, button conversion and NBT round trip")
         } finally {
             server.initiateShutdown()
         }
+    }
+
+    /** Registers a Java trait holding invokedynamic code and a hook like those CrankShaft injects into tiles. */
+    private def dynamicJavaTrait(): Unit = {
+        val name = "codechicken/multipart/SmokeDynamicTile"
+        val hook = "flw$smokeHook"
+        val cnode = ASMMixinCompiler.classNode(name)
+        // javac also lists MethodHandles.Lookup here. Injected code does not, and Java traits may not have inner classes.
+        cnode.innerClasses.clear()
+        val mv = cnode.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, hook, "()Ljava/lang/Object;", null, null)
+        mv.visitInvokeDynamicInsn(hook, "()Ljava/lang/Object;", new Handle(Opcodes.H_INVOKESTATIC, "missing/Bootstrap", "bootstrap",
+            "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;", false))
+        mv.visitInsn(Opcodes.ARETURN)
+        mv.visitMaxs(1, 1)
+        ASMMixinCompiler.internalDefine(name, ASMHelper.createBytes(cnode, 0))
+
+        val bits = new BitSet()
+        bits.set(MultipartMixinFactory.registerTrait(name))
+        val tileClass = MultipartMixinFactory.construct(bits).getClass
+        val tile = MultipartMixinFactory.construct(bits)
+        assert(tileClass.getMethod("label", Integer.TYPE).invoke(tile, Int.box(3)) == "parts:3")
+        assert(tileClass.getMethod("differsFrom", Integer.TYPE).invoke(tile, Int.box(3)) == true)
+        assert(!tileClass.getMethods.exists(_.getName == hook), "Composite tile copied a visualizer hook from its trait")
     }
 }

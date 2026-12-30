@@ -79,6 +79,10 @@ object StackAnalyser {
         def getType = Type.getMethodType(method.desc).getReturnType
     }
 
+    case class InvokeDynamic(params: Array[StackEntry], insn$: InvokeDynamicInsnNode)(implicit insn: AbstractInsnNode) extends StackEntry {
+        def getType = Type.getMethodType(insn$.desc).getReturnType
+    }
+
     case class New(t: Type)(implicit insn: AbstractInsnNode) extends StackEntry {
         def getType = t
     }
@@ -271,6 +275,8 @@ class StackAnalyser(val owner: Type, val m: MethodNode) {
                 case INVOKESTATIC =>
                     push(Invoke(ainsn.getOpcode, popArgs(minsn.desc), null, minsn))
             }
+            // Consumes only its descriptor's arguments, there is no receiver. The result may be void.
+            case dinsn: InvokeDynamicInsnNode => push(InvokeDynamic(popArgs(dinsn.desc), dinsn))
             case tinsn: TypeInsnNode => ainsn.getOpcode match {
                 case NEW => push(New(getObjectType(tinsn.desc)))
                 case NEWARRAY => push(NewArray(pop(), getType(tinsn.desc)))

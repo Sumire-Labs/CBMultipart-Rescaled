@@ -3,6 +3,7 @@ param(
     [string]$JavaExecutable = 'java',
     [string]$DemonicaJar = '',
     [string]$CeleritasJar = '',
+    [string]$CrankShaftJar = '',
     [switch]$SkipBuild
 )
 # Isolated production client: no MCP classpath or changes to launcher profiles.
@@ -12,6 +13,7 @@ Push-Location $repoRoot
 try {
     $assetsRoot = (Resolve-Path -LiteralPath $AssetsDirectory).Path
     $mode = if ($DemonicaJar) { 'demonica' } elseif ($CeleritasJar) { 'celeritas' } else { 'vanilla' }
+    if ($CrankShaftJar) { $mode += '-crankshaft' }
     $testRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot "run/client-smoke-$mode"))
     $version = ((Get-Content gradle.properties | Select-String '^cleanroom_version\s*=\s*(.+)$').Matches.Groups[1].Value).Trim()
     $wrapper = if ($IsWindows) { '.\gradlew.bat' } else { './gradlew' }
@@ -40,7 +42,7 @@ try {
     }
     Get-ChildItem -LiteralPath $modsRoot -Filter '*.jar' | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
     Copy-Item -Path 'build/production-smoke/mods/*.jar' -Destination $modsRoot
-    foreach ($optionalMod in @($DemonicaJar, $CeleritasJar)) {
+    foreach ($optionalMod in @($DemonicaJar, $CeleritasJar, $CrankShaftJar)) {
         if ($optionalMod) { Copy-Item -LiteralPath (Resolve-Path -LiteralPath $optionalMod).Path -Destination $modsRoot }
     }
     Copy-Item -Path 'src/test/resources/client/*' -Destination $testRoot -Recurse -Force

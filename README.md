@@ -14,6 +14,7 @@ This fork adds features and bug fixes, and updates the mod for Cleanroom / [Java
 - Ported to Cleanroom / Java 25 + Scala 3.
 - Updated dependencies for [Scalar](https://github.com/CleanroomMC/Scalar) 3.10, [CodeChicken Lib CRE](https://github.com/Refitbench/CodeChickenLib) and [Had Enough Items (HEI)](https://github.com/CleanroomMC/HadEnoughItems).
 - Added [Demonica](https://github.com/ndellagrotte/Demonica) integration so shaders can identify each microblock's original block material.
+- Added [CrankShaft](https://github.com/Warfactory-Official/CrankShaft) (Flywheel and Vanillin) compatibility. Fixed the startup crash caused by its `invokedynamic` hooks in Java traits. Multipart tiles use the visualizer registered for `TileMultipart`, if any.
 - Added landing and running particles that match the supporting part's material.
 - Added a missing-material placeholder that preserves original names in saves, synchronization, item drops and pick-block results. Missing materials cannot be used in recipes.
 - Fixed part and material registry synchronization in singleplayer. Invalid registry lists no longer replace existing data.

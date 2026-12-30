@@ -302,6 +302,7 @@ val reobfJar = tasks.named<RenameJar>("reobfJar")
 val smokeJar = tasks.register<Jar>("smokeJar") {
     from(sourceSets.test.get().output)
     include("codechicken/multipart/ServerSmokeMod*", "codechicken/multipart/SmokePassThrough*",
+        "codechicken/multipart/SmokeDynamicTile*",
         "codechicken/multipart/GtnhRegressionChecks*", "codechicken/multipart/ClientSmokeChecks*", "mcmod.info")
     archiveClassifier.set("smoke-mcp")
     destinationDirectory.set(layout.buildDirectory.dir("smoke"))
