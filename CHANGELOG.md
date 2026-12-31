@@ -2,6 +2,19 @@
 
 This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [3.3.1-beta] - 2026-12-31
+
+### Bug Fixes
+
+- **compat**: Fix a crash during startup with CrankShaft (Flywheel and Vanillin) ([`bf93314`](https://github.com/Sumire-Labs/CBMultipart-Rescaled/commit/bf9331455c16643ce05aee6049ba5366f829c25c))
+
+### Dependencies
+
+- Stop embedding the Scala 3 compiler. The jar shrinks from 25.8 MB to 1.3 MB ([`4664c2c`](https://github.com/Sumire-Labs/CBMultipart-Rescaled/commit/4664c2c3ac7338250528ee455f530249fbc14aa6))
+
+**Full Changelog**: https://github.com/Sumire-Labs/CBMultipart-Rescaled/compare/3.3.0-beta...3.3.1-beta
+
+
 ## [3.3.0-beta] - 2026-12-16
 
 ### Bug Fixes
